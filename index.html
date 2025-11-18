@@ -28,6 +28,34 @@
             image-rendering: pixelated;
             image-rendering: crisp-edges;
         }
+        .pattern-thumb.active {
+            border-color: #a855f7 !important;
+            box-shadow: 0 0 12px rgba(168, 85, 247, 0.5);
+        }
+        #generate:disabled, button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        .loading {
+            position: relative;
+            pointer-events: none;
+        }
+        .loading::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 20px;
+            height: 20px;
+            margin: -10px 0 0 -10px;
+            border: 2px solid #ffffff;
+            border-top-color: transparent;
+            border-radius: 50%;
+            animation: spin 0.6s linear infinite;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
         .tooltip {
             position: relative;
         }
@@ -75,6 +103,9 @@
                         <option value="symmetry">Symmetry Growth</option>
                         <option value="voronoi">Voronoi Diagram</option>
                     </select>
+                    <div id="algorithmDesc" class="mt-2 text-xs text-gray-400 italic">
+                        Game of Life inspired - creates organic, evolving patterns
+                    </div>
                 </div>
 
                 <!-- Symmetry Mode -->
@@ -201,7 +232,7 @@
                         <h3 class="text-lg font-semibold text-purple-300">Recent Patterns</h3>
                         <button id="clearGallery" class="text-sm text-gray-400 hover:text-white transition">Clear All</button>
                     </div>
-                    <div id="gallery" class="grid grid-cols-5 gap-2">
+                    <div id="gallery" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2">
                         <!-- Gallery items will be inserted here -->
                     </div>
                 </div>
@@ -212,7 +243,7 @@
                         <h3 class="text-lg font-semibold text-purple-300">⭐ Favorites</h3>
                         <button id="clearFavorites" class="text-sm text-gray-400 hover:text-white transition">Clear All</button>
                     </div>
-                    <div id="favorites" class="grid grid-cols-5 gap-2 min-h-[50px]">
+                    <div id="favorites" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2 min-h-[50px]">
                         <!-- Favorite items will be inserted here -->
                     </div>
                 </div>
@@ -635,6 +666,11 @@
         // ============================================================================
 
         function renderPattern(pattern) {
+            if (!pattern || !pattern.grid || !pattern.colors) {
+                console.error('Invalid pattern data');
+                return;
+            }
+
             const gridSize = pattern.grid.length;
             const cellSize = canvas.width / gridSize;
 
@@ -643,9 +679,28 @@
             for (let y = 0; y < gridSize; y++) {
                 for (let x = 0; x < gridSize; x++) {
                     const colorIndex = pattern.grid[y][x];
-                    ctx.fillStyle = pattern.colors[colorIndex];
+                    ctx.fillStyle = pattern.colors[colorIndex] || '#000000';
                     ctx.fillRect(x * cellSize, y * cellSize, cellSize, cellSize);
                 }
+            }
+
+            // Highlight active thumbnail
+            highlightActivePattern(pattern);
+        }
+
+        function highlightActivePattern(pattern) {
+            // Remove active class from all thumbnails
+            document.querySelectorAll('.pattern-thumb').forEach(thumb => {
+                thumb.classList.remove('active');
+            });
+
+            // Add active class to current pattern
+            if (pattern && pattern.timestamp) {
+                document.querySelectorAll('.pattern-thumb').forEach(thumb => {
+                    if (thumb.dataset.patternTimestamp == pattern.timestamp) {
+                        thumb.classList.add('active');
+                    }
+                });
             }
         }
 
@@ -654,68 +709,101 @@
         // ============================================================================
 
         function generatePattern() {
+            const generateBtn = document.getElementById('generate');
             const startTime = performance.now();
 
-            const algorithm = document.getElementById('algorithm').value;
-            const symmetry = document.getElementById('symmetry').value;
-            const gridSize = parseInt(document.getElementById('gridSize').value);
-            const complexity = parseInt(document.getElementById('complexity').value);
-            const randomness = parseInt(document.getElementById('randomness').value);
-            const colors = getColors();
+            // Add loading state
+            generateBtn.classList.add('loading');
+            generateBtn.disabled = true;
 
-            let grid;
+            // Use setTimeout to allow UI to update
+            setTimeout(() => {
+                try {
+                    const algorithm = document.getElementById('algorithm').value;
+                    const symmetry = document.getElementById('symmetry').value;
+                    const gridSize = parseInt(document.getElementById('gridSize').value);
+                    const complexity = parseInt(document.getElementById('complexity').value);
+                    const randomness = parseInt(document.getElementById('randomness').value);
+                    const colors = getColors();
 
-            switch(algorithm) {
-                case 'cellular':
-                    grid = generateCellular(gridSize, complexity, randomness, colors);
-                    break;
-                case 'randomWalk':
-                    grid = generateRandomWalk(gridSize, complexity, randomness, colors);
-                    break;
-                case 'subdivision':
-                    grid = generateSubdivision(gridSize, complexity, randomness, colors);
-                    break;
-                case 'symmetry':
-                    grid = generateSymmetryGrowth(gridSize, complexity, randomness, colors);
-                    break;
-                case 'voronoi':
-                    grid = generateVoronoi(gridSize, complexity, randomness, colors);
-                    break;
-            }
+                    if (!colors || colors.length === 0) {
+                        throw new Error('No colors selected');
+                    }
 
-            grid = applySymmetry(grid, symmetry);
+                    let grid;
 
-            const pattern = {
-                grid,
-                colors,
-                algorithm,
-                symmetry,
-                gridSize,
-                complexity,
-                randomness,
-                timestamp: Date.now()
-            };
+                    switch(algorithm) {
+                        case 'cellular':
+                            grid = generateCellular(gridSize, complexity, randomness, colors);
+                            break;
+                        case 'randomWalk':
+                            grid = generateRandomWalk(gridSize, complexity, randomness, colors);
+                            break;
+                        case 'subdivision':
+                            grid = generateSubdivision(gridSize, complexity, randomness, colors);
+                            break;
+                        case 'symmetry':
+                            grid = generateSymmetryGrowth(gridSize, complexity, randomness, colors);
+                            break;
+                        case 'voronoi':
+                            grid = generateVoronoi(gridSize, complexity, randomness, colors);
+                            break;
+                        default:
+                            throw new Error('Unknown algorithm: ' + algorithm);
+                    }
 
-            currentPattern = pattern;
-            renderPattern(pattern);
+                    grid = applySymmetry(grid, symmetry);
 
-            // Add to history
-            if (historyIndex < history.length - 1) {
-                history = history.slice(0, historyIndex + 1);
-            }
-            history.push(pattern);
-            if (history.length > MAX_HISTORY) {
-                history.shift();
-            } else {
-                historyIndex++;
-            }
+                    const pattern = {
+                        grid,
+                        colors,
+                        algorithm,
+                        symmetry,
+                        gridSize,
+                        complexity,
+                        randomness,
+                        timestamp: Date.now()
+                    };
 
-            // Add to gallery
-            addToGallery(pattern);
+                    currentPattern = pattern;
+                    renderPattern(pattern);
 
-            const endTime = performance.now();
-            const duration = (endTime - startTime).toFixed(1);
-            document.getElementById('generationTime').textContent = `Generated in ${duration}ms`;
+                    // Add to history
+                    if (historyIndex < history.length - 1) {
+                        history = history.slice(0, historyIndex + 1);
+                    }
+                    history.push(pattern);
+                    if (history.length > MAX_HISTORY) {
+                        history.shift();
+                    } else {
+                        historyIndex++;
+                    }
+
+                    // Add to gallery
+                    addToGallery(pattern);
+
+                    const endTime = performance.now();
+                    const duration = (endTime - startTime).toFixed(1);
+                    document.getElementById('generationTime').textContent = `Generated in ${duration}ms`;
+
+                    updateUndoRedoButtons();
+                } catch (error) {
+                    console.error('Pattern generation failed:', error);
+                    alert('Failed to generate pattern: ' + error.message);
+                } finally {
+                    // Remove loading state
+                    generateBtn.classList.remove('loading');
+                    generateBtn.disabled = false;
+                }
+            }, 10);
+        }
+
+        function updateUndoRedoButtons() {
+            const undoBtn = document.getElementById('undo');
+            const redoBtn = document.getElementById('redo');
+
+            undoBtn.disabled = historyIndex <= 0;
+            redoBtn.disabled = historyIndex >= history.length - 1;
         }
 
         // ============================================================================
@@ -783,6 +871,7 @@
             thumbCanvas.width = 100;
             thumbCanvas.height = 100;
             thumbCanvas.className = 'pattern-thumb rounded border-2 border-gray-600 hover:border-purple-400' + (isFavorite ? ' favorite' : '');
+            thumbCanvas.dataset.patternTimestamp = pattern.timestamp;
 
             const thumbCtx = thumbCanvas.getContext('2d');
             const gridSize = pattern.grid.length;
@@ -819,58 +908,78 @@
         }
 
         function exportPNG(resolution) {
-            const exportCanvas = document.createElement('canvas');
-            exportCanvas.width = resolution;
-            exportCanvas.height = resolution;
-            const exportCtx = exportCanvas.getContext('2d');
+            try {
+                const exportCanvas = document.createElement('canvas');
+                exportCanvas.width = resolution;
+                exportCanvas.height = resolution;
+                const exportCtx = exportCanvas.getContext('2d');
 
-            const gridSize = currentPattern.grid.length;
-            const cellSize = resolution / gridSize;
-
-            for (let y = 0; y < gridSize; y++) {
-                for (let x = 0; x < gridSize; x++) {
-                    const colorIndex = currentPattern.grid[y][x];
-                    exportCtx.fillStyle = currentPattern.colors[colorIndex];
-                    exportCtx.fillRect(x * cellSize, y * cellSize, cellSize, cellSize);
+                if (!exportCtx) {
+                    throw new Error('Failed to create canvas context');
                 }
-            }
 
-            exportCanvas.toBlob(blob => {
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = `pattern-${Date.now()}-${resolution}px.png`;
-                a.click();
-                URL.revokeObjectURL(url);
-            });
+                const gridSize = currentPattern.grid.length;
+                const cellSize = resolution / gridSize;
+
+                for (let y = 0; y < gridSize; y++) {
+                    for (let x = 0; x < gridSize; x++) {
+                        const colorIndex = currentPattern.grid[y][x];
+                        exportCtx.fillStyle = currentPattern.colors[colorIndex] || '#000000';
+                        exportCtx.fillRect(x * cellSize, y * cellSize, cellSize, cellSize);
+                    }
+                }
+
+                exportCanvas.toBlob(blob => {
+                    if (!blob) {
+                        showToast('Failed to create image file', 'error');
+                        return;
+                    }
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `pattern-${Date.now()}-${resolution}px.png`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                    showToast(`PNG exported at ${resolution}px!`, 'success');
+                });
+            } catch (error) {
+                console.error('PNG export failed:', error);
+                showToast('Failed to export PNG: ' + error.message, 'error');
+            }
         }
 
         function exportSVG() {
-            const gridSize = currentPattern.grid.length;
-            const cellSize = 10; // SVG units per cell
-            const svgSize = gridSize * cellSize;
+            try {
+                const gridSize = currentPattern.grid.length;
+                const cellSize = 10; // SVG units per cell
+                const svgSize = gridSize * cellSize;
 
-            let svg = `<?xml version="1.0" encoding="UTF-8"?>
+                let svg = `<?xml version="1.0" encoding="UTF-8"?>
 <svg width="${svgSize}" height="${svgSize}" xmlns="http://www.w3.org/2000/svg">
 <title>Generated Pattern</title>`;
 
-            for (let y = 0; y < gridSize; y++) {
-                for (let x = 0; x < gridSize; x++) {
-                    const colorIndex = currentPattern.grid[y][x];
-                    const color = currentPattern.colors[colorIndex];
-                    svg += `\n<rect x="${x * cellSize}" y="${y * cellSize}" width="${cellSize}" height="${cellSize}" fill="${color}"/>`;
+                for (let y = 0; y < gridSize; y++) {
+                    for (let x = 0; x < gridSize; x++) {
+                        const colorIndex = currentPattern.grid[y][x];
+                        const color = currentPattern.colors[colorIndex] || '#000000';
+                        svg += `\n<rect x="${x * cellSize}" y="${y * cellSize}" width="${cellSize}" height="${cellSize}" fill="${color}"/>`;
+                    }
                 }
+
+                svg += '\n</svg>';
+
+                const blob = new Blob([svg], { type: 'image/svg+xml' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `pattern-${Date.now()}.svg`;
+                a.click();
+                URL.revokeObjectURL(url);
+                showToast('SVG exported successfully!', 'success');
+            } catch (error) {
+                console.error('SVG export failed:', error);
+                showToast('Failed to export SVG: ' + error.message, 'error');
             }
-
-            svg += '\n</svg>';
-
-            const blob = new Blob([svg], { type: 'image/svg+xml' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `pattern-${Date.now()}.svg`;
-            a.click();
-            URL.revokeObjectURL(url);
         }
 
         // ============================================================================
@@ -882,6 +991,17 @@
                 historyIndex--;
                 currentPattern = history[historyIndex];
                 renderPattern(currentPattern);
+                updateUndoRedoButtons();
+
+                // Update controls to match pattern
+                if (currentPattern) {
+                    document.getElementById('algorithm').value = currentPattern.algorithm;
+                    document.getElementById('symmetry').value = currentPattern.symmetry;
+                    document.getElementById('gridSize').value = currentPattern.gridSize;
+                    document.getElementById('complexity').value = currentPattern.complexity;
+                    document.getElementById('randomness').value = currentPattern.randomness;
+                    updateSliderLabels();
+                }
             }
         }
 
@@ -890,6 +1010,17 @@
                 historyIndex++;
                 currentPattern = history[historyIndex];
                 renderPattern(currentPattern);
+                updateUndoRedoButtons();
+
+                // Update controls to match pattern
+                if (currentPattern) {
+                    document.getElementById('algorithm').value = currentPattern.algorithm;
+                    document.getElementById('symmetry').value = currentPattern.symmetry;
+                    document.getElementById('gridSize').value = currentPattern.gridSize;
+                    document.getElementById('complexity').value = currentPattern.complexity;
+                    document.getElementById('randomness').value = currentPattern.randomness;
+                    updateSliderLabels();
+                }
             }
         }
 
@@ -909,13 +1040,31 @@
             );
 
             if (exists) {
-                alert('This pattern is already in favorites!');
+                showToast('This pattern is already in favorites!', 'warning');
                 return;
             }
 
             favorites.push({...currentPattern});
             updateFavoritesDisplay();
             saveToLocalStorage();
+            showToast('Pattern added to favorites! ⭐', 'success');
+        }
+
+        function showToast(message, type = 'info') {
+            const toast = document.createElement('div');
+            toast.className = `fixed top-4 right-4 px-6 py-3 rounded-lg shadow-lg text-white z-50 transition-opacity ${
+                type === 'success' ? 'bg-green-600' :
+                type === 'warning' ? 'bg-yellow-600' :
+                type === 'error' ? 'bg-red-600' :
+                'bg-blue-600'
+            }`;
+            toast.textContent = message;
+            document.body.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                setTimeout(() => toast.remove(), 300);
+            }, 2000);
         }
 
         // ============================================================================
@@ -979,6 +1128,19 @@
         document.getElementById('complexity').addEventListener('input', updateSliderLabels);
         document.getElementById('randomness').addEventListener('input', updateSliderLabels);
 
+        // Algorithm description updates
+        const algorithmDescriptions = {
+            cellular: 'Game of Life inspired - creates organic, evolving patterns',
+            randomWalk: 'Multiple walkers create flowing, interconnected paths',
+            subdivision: 'Quad-tree division creates geometric, structured patterns',
+            symmetry: 'Radial expansion creates mandala-like patterns',
+            voronoi: 'Distance-based cells create natural, organic structures'
+        };
+
+        document.getElementById('algorithm').addEventListener('change', function() {
+            document.getElementById('algorithmDesc').textContent = algorithmDescriptions[this.value];
+        });
+
         document.getElementById('palette').addEventListener('change', function() {
             const customColors = document.getElementById('customColors');
             if (this.value === 'custom') {
@@ -986,6 +1148,15 @@
             } else {
                 customColors.classList.add('hidden');
             }
+        });
+
+        // Auto-regenerate when custom colors change
+        ['color1', 'color2', 'color3', 'color4', 'color5'].forEach(id => {
+            document.getElementById(id).addEventListener('change', function() {
+                if (document.getElementById('palette').value === 'custom' && currentPattern) {
+                    showToast('Color updated! Generate to see changes.', 'info');
+                }
+            });
         });
 
         document.getElementById('clearGallery').addEventListener('click', function() {
