@@ -1,0 +1,1042 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Generative Pattern Maker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        }
+        .pattern-thumb {
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .pattern-thumb:hover {
+            transform: scale(1.05);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+        .pattern-thumb.favorite::after {
+            content: '⭐';
+            position: absolute;
+            top: 4px;
+            right: 4px;
+            font-size: 16px;
+        }
+        canvas {
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+        }
+        .tooltip {
+            position: relative;
+        }
+        .tooltip:hover::after {
+            content: attr(data-tooltip);
+            position: absolute;
+            bottom: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.8);
+            color: white;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            white-space: nowrap;
+            z-index: 1000;
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-gray-900 via-purple-900 to-gray-900 min-h-screen text-white">
+    <div class="container mx-auto px-4 py-8">
+        <!-- Header -->
+        <div class="text-center mb-8">
+            <h1 class="text-5xl font-bold mb-2 bg-gradient-to-r from-purple-400 to-pink-400 bg-clip-text text-transparent">
+                Generative Pattern Maker
+            </h1>
+            <p class="text-gray-300">Create beautiful, exportable patterns for crafts & design</p>
+            <div class="mt-2 text-sm text-gray-400">
+                Keyboard: <kbd class="bg-gray-700 px-2 py-1 rounded">Space</kbd> Generate |
+                <kbd class="bg-gray-700 px-2 py-1 rounded">Ctrl+Z</kbd> Undo |
+                <kbd class="bg-gray-700 px-2 py-1 rounded">Ctrl+Y</kbd> Redo
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- Controls Panel -->
+            <div class="lg:col-span-1 space-y-4">
+                <!-- Algorithm Selection -->
+                <div class="bg-gray-800 rounded-lg p-4 shadow-xl">
+                    <h3 class="text-lg font-semibold mb-3 text-purple-300">Algorithm</h3>
+                    <select id="algorithm" class="w-full bg-gray-700 text-white rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-purple-500">
+                        <option value="cellular">Cellular Automata</option>
+                        <option value="randomWalk">Random Walk</option>
+                        <option value="subdivision">Recursive Subdivision</option>
+                        <option value="symmetry">Symmetry Growth</option>
+                        <option value="voronoi">Voronoi Diagram</option>
+                    </select>
+                </div>
+
+                <!-- Symmetry Mode -->
+                <div class="bg-gray-800 rounded-lg p-4 shadow-xl">
+                    <h3 class="text-lg font-semibold mb-3 text-purple-300">Symmetry</h3>
+                    <select id="symmetry" class="w-full bg-gray-700 text-white rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-purple-500">
+                        <option value="none">None</option>
+                        <option value="bilateral">Bilateral (Mirror)</option>
+                        <option value="radial4">Radial 4-fold</option>
+                        <option value="radial6">Radial 6-fold</option>
+                        <option value="radial8">Radial 8-fold</option>
+                        <option value="tileable">Tileable (Seamless)</option>
+                    </select>
+                </div>
+
+                <!-- Grid Size -->
+                <div class="bg-gray-800 rounded-lg p-4 shadow-xl">
+                    <h3 class="text-lg font-semibold mb-3 text-purple-300">Grid Size: <span id="gridSizeLabel">64</span>x<span id="gridSizeLabel2">64</span></h3>
+                    <input type="range" id="gridSize" min="16" max="128" value="64" step="16"
+                           class="w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-purple-500">
+                    <div class="flex justify-between text-xs text-gray-400 mt-1">
+                        <span>16</span>
+                        <span>128</span>
+                    </div>
+                </div>
+
+                <!-- Complexity -->
+                <div class="bg-gray-800 rounded-lg p-4 shadow-xl">
+                    <h3 class="text-lg font-semibold mb-3 text-purple-300">Complexity: <span id="complexityLabel">50</span>%</h3>
+                    <input type="range" id="complexity" min="0" max="100" value="50"
+                           class="w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-purple-500">
+                </div>
+
+                <!-- Randomness -->
+                <div class="bg-gray-800 rounded-lg p-4 shadow-xl">
+                    <h3 class="text-lg font-semibold mb-3 text-purple-300">Randomness: <span id="randomnessLabel">50</span>%</h3>
+                    <input type="range" id="randomness" min="0" max="100" value="50"
+                           class="w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-purple-500">
+                </div>
+
+                <!-- Color Palette -->
+                <div class="bg-gray-800 rounded-lg p-4 shadow-xl">
+                    <h3 class="text-lg font-semibold mb-3 text-purple-300">Color Palette</h3>
+                    <select id="palette" class="w-full bg-gray-700 text-white rounded px-3 py-2 mb-3 focus:outline-none focus:ring-2 focus:ring-purple-500">
+                        <option value="monochrome">Monochrome</option>
+                        <option value="ocean">Ocean Blues</option>
+                        <option value="sunset">Sunset</option>
+                        <option value="forest">Forest</option>
+                        <option value="candy">Candy</option>
+                        <option value="neon">Neon</option>
+                        <option value="earth">Earth Tones</option>
+                        <option value="pastel">Pastel</option>
+                        <option value="fire">Fire</option>
+                        <option value="ice">Ice</option>
+                        <option value="vintage">Vintage</option>
+                        <option value="cyberpunk">Cyberpunk</option>
+                        <option value="custom">Custom</option>
+                    </select>
+                    <div id="customColors" class="hidden space-y-2">
+                        <div class="flex gap-2">
+                            <input type="color" id="color1" value="#000000" class="w-12 h-12 rounded cursor-pointer">
+                            <input type="color" id="color2" value="#ffffff" class="w-12 h-12 rounded cursor-pointer">
+                            <input type="color" id="color3" value="#ff0000" class="w-12 h-12 rounded cursor-pointer">
+                            <input type="color" id="color4" value="#00ff00" class="w-12 h-12 rounded cursor-pointer">
+                            <input type="color" id="color5" value="#0000ff" class="w-12 h-12 rounded cursor-pointer">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="bg-gray-800 rounded-lg p-4 shadow-xl space-y-2">
+                    <button id="generate" class="w-full bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 text-white font-semibold py-3 rounded-lg transition-all transform hover:scale-105">
+                        🎨 Generate Pattern
+                    </button>
+                    <div class="flex gap-2">
+                        <button id="undo" class="flex-1 bg-gray-700 hover:bg-gray-600 text-white py-2 rounded transition">
+                            ↶ Undo
+                        </button>
+                        <button id="redo" class="flex-1 bg-gray-700 hover:bg-gray-600 text-white py-2 rounded transition">
+                            ↷ Redo
+                        </button>
+                    </div>
+                    <button id="favorite" class="w-full bg-yellow-600 hover:bg-yellow-700 text-white py-2 rounded transition">
+                        ⭐ Add to Favorites
+                    </button>
+                </div>
+
+                <!-- Export Options -->
+                <div class="bg-gray-800 rounded-lg p-4 shadow-xl">
+                    <h3 class="text-lg font-semibold mb-3 text-purple-300">Export</h3>
+                    <div class="space-y-2">
+                        <button onclick="exportPattern('png', 512)" class="w-full bg-blue-600 hover:bg-blue-700 text-white py-2 rounded transition text-sm">
+                            PNG 512px
+                        </button>
+                        <button onclick="exportPattern('png', 1024)" class="w-full bg-blue-600 hover:bg-blue-700 text-white py-2 rounded transition text-sm">
+                            PNG 1024px
+                        </button>
+                        <button onclick="exportPattern('png', 2048)" class="w-full bg-blue-600 hover:bg-blue-700 text-white py-2 rounded transition text-sm">
+                            PNG 2048px
+                        </button>
+                        <button onclick="exportPattern('svg')" class="w-full bg-green-600 hover:bg-green-700 text-white py-2 rounded transition text-sm">
+                            SVG Vector
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Canvas & Gallery -->
+            <div class="lg:col-span-2 space-y-4">
+                <!-- Main Canvas -->
+                <div class="bg-gray-800 rounded-lg p-4 shadow-xl">
+                    <div class="flex justify-between items-center mb-3">
+                        <h3 class="text-lg font-semibold text-purple-300">Pattern Preview</h3>
+                        <div class="text-sm text-gray-400" id="generationTime"></div>
+                    </div>
+                    <div class="bg-white rounded-lg p-4 flex items-center justify-center">
+                        <canvas id="canvas" width="512" height="512" class="border-2 border-gray-300 rounded shadow-lg max-w-full h-auto"></canvas>
+                    </div>
+                </div>
+
+                <!-- Pattern Gallery -->
+                <div class="bg-gray-800 rounded-lg p-4 shadow-xl">
+                    <div class="flex justify-between items-center mb-3">
+                        <h3 class="text-lg font-semibold text-purple-300">Recent Patterns</h3>
+                        <button id="clearGallery" class="text-sm text-gray-400 hover:text-white transition">Clear All</button>
+                    </div>
+                    <div id="gallery" class="grid grid-cols-5 gap-2">
+                        <!-- Gallery items will be inserted here -->
+                    </div>
+                </div>
+
+                <!-- Favorites Gallery -->
+                <div class="bg-gray-800 rounded-lg p-4 shadow-xl">
+                    <div class="flex justify-between items-center mb-3">
+                        <h3 class="text-lg font-semibold text-purple-300">⭐ Favorites</h3>
+                        <button id="clearFavorites" class="text-sm text-gray-400 hover:text-white transition">Clear All</button>
+                    </div>
+                    <div id="favorites" class="grid grid-cols-5 gap-2 min-h-[50px]">
+                        <!-- Favorite items will be inserted here -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ============================================================================
+        // GLOBAL STATE
+        // ============================================================================
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+
+        let currentPattern = null;
+        let history = [];
+        let historyIndex = -1;
+        let gallery = [];
+        let favorites = [];
+        const MAX_HISTORY = 20;
+        const MAX_GALLERY = 10;
+
+        // ============================================================================
+        // COLOR PALETTES
+        // ============================================================================
+        const palettes = {
+            monochrome: ['#000000', '#404040', '#808080', '#C0C0C0', '#FFFFFF'],
+            ocean: ['#001f3f', '#0074D9', '#39CCCC', '#7FDBFF', '#E0F7FA'],
+            sunset: ['#FF4136', '#FF851B', '#FFDC00', '#FF6B9D', '#FFA07A'],
+            forest: ['#2ECC40', '#3D9970', '#01FF70', '#85C1E2', '#B8E6B8'],
+            candy: ['#FF69B4', '#FFB6C1', '#FFD700', '#FF1493', '#FFC0CB'],
+            neon: ['#FF00FF', '#00FFFF', '#FFFF00', '#FF0080', '#00FF00'],
+            earth: ['#8B4513', '#D2691E', '#CD853F', '#DEB887', '#F5DEB3'],
+            pastel: ['#FFB3BA', '#BAFFC9', '#BAE1FF', '#FFFFBA', '#E0BBE4'],
+            fire: ['#8B0000', '#DC143C', '#FF4500', '#FF6347', '#FFA500'],
+            ice: ['#4682B4', '#87CEEB', '#ADD8E6', '#E0FFFF', '#F0F8FF'],
+            vintage: ['#704214', '#B5651D', '#DDA15E', '#FEFAE0', '#BC6C25'],
+            cyberpunk: ['#FF00FF', '#00FFFF', '#FF006E', '#8338EC', '#3A86FF']
+        };
+
+        // ============================================================================
+        // PATTERN GENERATION ALGORITHMS
+        // ============================================================================
+
+        /**
+         * Cellular Automata - Game of Life inspired pattern generation
+         * Creates organic, evolving patterns based on neighbor rules
+         */
+        function generateCellular(gridSize, complexity, randomness, colors) {
+            const grid = Array(gridSize).fill().map(() => Array(gridSize).fill(0));
+
+            // Initialize with random cells based on complexity
+            const initialDensity = complexity / 100;
+            for (let y = 0; y < gridSize; y++) {
+                for (let x = 0; x < gridSize; x++) {
+                    if (Math.random() < initialDensity) {
+                        grid[y][x] = Math.floor(Math.random() * colors.length);
+                    }
+                }
+            }
+
+            // Run cellular automata iterations
+            const iterations = Math.floor(3 + (randomness / 100) * 7);
+            for (let i = 0; i < iterations; i++) {
+                const newGrid = grid.map(row => [...row]);
+
+                for (let y = 0; y < gridSize; y++) {
+                    for (let x = 0; x < gridSize; x++) {
+                        const neighbors = countNeighbors(grid, x, y, gridSize);
+
+                        // Modified Game of Life rules with randomness
+                        if (grid[y][x] === 0) {
+                            if (neighbors >= 3 && neighbors <= 4) {
+                                const neighborColors = getNeighborColors(grid, x, y, gridSize, colors);
+                                newGrid[y][x] = neighborColors[Math.floor(Math.random() * neighborColors.length)] || 1;
+                            }
+                        } else {
+                            if (neighbors < 2 || neighbors > 5) {
+                                if (Math.random() > randomness / 100) {
+                                    newGrid[y][x] = 0;
+                                }
+                            }
+                        }
+                    }
+                }
+                grid.splice(0, grid.length, ...newGrid);
+            }
+
+            return grid;
+        }
+
+        /**
+         * Random Walk - Creates flowing, path-like patterns
+         * Multiple walkers create interconnected organic structures
+         */
+        function generateRandomWalk(gridSize, complexity, randomness, colors) {
+            const grid = Array(gridSize).fill().map(() => Array(gridSize).fill(0));
+
+            // Number of walkers based on complexity
+            const numWalkers = Math.floor(5 + (complexity / 100) * 15);
+            const steps = Math.floor(gridSize * gridSize * 0.3);
+
+            for (let w = 0; w < numWalkers; w++) {
+                let x = Math.floor(Math.random() * gridSize);
+                let y = Math.floor(Math.random() * gridSize);
+                const colorIndex = (w % (colors.length - 1)) + 1;
+
+                for (let s = 0; s < steps; s++) {
+                    if (x >= 0 && x < gridSize && y >= 0 && y < gridSize) {
+                        grid[y][x] = colorIndex;
+                    }
+
+                    // Movement with randomness affecting direction change
+                    const r = Math.random();
+                    const threshold = randomness / 100;
+
+                    if (r < threshold) {
+                        // Random direction
+                        const dir = Math.floor(Math.random() * 8);
+                        const dirs = [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
+                        x += dirs[dir][0];
+                        y += dirs[dir][1];
+                    } else {
+                        // Smooth continuation
+                        const dir = Math.floor(Math.random() * 4);
+                        const dirs = [[-1,0],[1,0],[0,-1],[0,1]];
+                        x += dirs[dir][0];
+                        y += dirs[dir][1];
+                    }
+
+                    // Wrap around for tileable effect
+                    x = (x + gridSize) % gridSize;
+                    y = (y + gridSize) % gridSize;
+                }
+            }
+
+            return grid;
+        }
+
+        /**
+         * Recursive Subdivision - Quad-tree style division
+         * Creates geometric patterns by recursively splitting regions
+         */
+        function generateSubdivision(gridSize, complexity, randomness, colors) {
+            const grid = Array(gridSize).fill().map(() => Array(gridSize).fill(0));
+
+            function subdivide(x, y, width, height, depth, maxDepth) {
+                if (depth >= maxDepth || width < 2 || height < 2) {
+                    // Fill region with color
+                    const colorIndex = Math.floor(Math.random() * colors.length);
+                    for (let dy = 0; dy < height; dy++) {
+                        for (let dx = 0; dx < width; dx++) {
+                            if (y + dy < gridSize && x + dx < gridSize) {
+                                grid[y + dy][x + dx] = colorIndex;
+                            }
+                        }
+                    }
+                    return;
+                }
+
+                // Decide whether to subdivide based on randomness
+                if (Math.random() > randomness / 100) {
+                    const colorIndex = Math.floor(Math.random() * colors.length);
+                    for (let dy = 0; dy < height; dy++) {
+                        for (let dx = 0; dx < width; dx++) {
+                            if (y + dy < gridSize && x + dx < gridSize) {
+                                grid[y + dy][x + dx] = colorIndex;
+                            }
+                        }
+                    }
+                    return;
+                }
+
+                const halfW = Math.floor(width / 2);
+                const halfH = Math.floor(height / 2);
+
+                subdivide(x, y, halfW, halfH, depth + 1, maxDepth);
+                subdivide(x + halfW, y, width - halfW, halfH, depth + 1, maxDepth);
+                subdivide(x, y + halfH, halfW, height - halfH, depth + 1, maxDepth);
+                subdivide(x + halfW, y + halfH, width - halfW, height - halfH, depth + 1, maxDepth);
+            }
+
+            const maxDepth = Math.floor(2 + (complexity / 100) * 6);
+            subdivide(0, 0, gridSize, gridSize, 0, maxDepth);
+
+            return grid;
+        }
+
+        /**
+         * Symmetry Growth - Grows pattern from center with symmetry
+         * Creates mandala-like patterns with radial expansion
+         */
+        function generateSymmetryGrowth(gridSize, complexity, randomness, colors) {
+            const grid = Array(gridSize).fill().map(() => Array(gridSize).fill(0));
+            const centerX = Math.floor(gridSize / 2);
+            const centerY = Math.floor(gridSize / 2);
+
+            const numRings = Math.floor(5 + (complexity / 100) * 15);
+            const maxRadius = Math.floor(gridSize / 2);
+
+            for (let ring = 0; ring < numRings; ring++) {
+                const radius = (ring / numRings) * maxRadius;
+                const points = Math.floor(8 + ring * 2);
+                const colorIndex = (ring % (colors.length - 1)) + 1;
+
+                for (let i = 0; i < points; i++) {
+                    const angle = (i / points) * Math.PI * 2 + (Math.random() - 0.5) * randomness / 50;
+                    const r = radius + (Math.random() - 0.5) * randomness / 10;
+
+                    const x = Math.floor(centerX + Math.cos(angle) * r);
+                    const y = Math.floor(centerY + Math.sin(angle) * r);
+
+                    if (x >= 0 && x < gridSize && y >= 0 && y < gridSize) {
+                        grid[y][x] = colorIndex;
+
+                        // Add some thickness
+                        const thickness = Math.floor(1 + complexity / 50);
+                        for (let dx = -thickness; dx <= thickness; dx++) {
+                            for (let dy = -thickness; dy <= thickness; dy++) {
+                                const nx = x + dx;
+                                const ny = y + dy;
+                                if (nx >= 0 && nx < gridSize && ny >= 0 && ny < gridSize) {
+                                    grid[ny][nx] = colorIndex;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            return grid;
+        }
+
+        /**
+         * Voronoi Diagram - Distance-based cellular pattern
+         * Creates organic cell-like structures based on seed points
+         */
+        function generateVoronoi(gridSize, complexity, randomness, colors) {
+            const grid = Array(gridSize).fill().map(() => Array(gridSize).fill(0));
+
+            // Generate seed points
+            const numSeeds = Math.floor(5 + (complexity / 100) * 30);
+            const seeds = [];
+
+            for (let i = 0; i < numSeeds; i++) {
+                seeds.push({
+                    x: Math.random() * gridSize,
+                    y: Math.random() * gridSize,
+                    color: (i % (colors.length - 1)) + 1
+                });
+            }
+
+            // Fill grid with nearest seed color
+            for (let y = 0; y < gridSize; y++) {
+                for (let x = 0; x < gridSize; x++) {
+                    let minDist = Infinity;
+                    let closestSeed = seeds[0];
+
+                    for (const seed of seeds) {
+                        // Manhattan distance with randomness
+                        let dist;
+                        if (Math.random() < randomness / 100) {
+                            dist = Math.abs(x - seed.x) + Math.abs(y - seed.y) + Math.random() * randomness / 10;
+                        } else {
+                            dist = Math.sqrt((x - seed.x) ** 2 + (y - seed.y) ** 2);
+                        }
+
+                        if (dist < minDist) {
+                            minDist = dist;
+                            closestSeed = seed;
+                        }
+                    }
+
+                    grid[y][x] = closestSeed.color;
+                }
+            }
+
+            return grid;
+        }
+
+        // ============================================================================
+        // SYMMETRY TRANSFORMATIONS
+        // ============================================================================
+
+        /**
+         * Apply symmetry transformations to the pattern
+         */
+        function applySymmetry(grid, symmetryMode) {
+            const gridSize = grid.length;
+
+            switch(symmetryMode) {
+                case 'bilateral':
+                    return applyBilateral(grid);
+                case 'radial4':
+                    return applyRadial(grid, 4);
+                case 'radial6':
+                    return applyRadial(grid, 6);
+                case 'radial8':
+                    return applyRadial(grid, 8);
+                case 'tileable':
+                    return applyTileable(grid);
+                default:
+                    return grid;
+            }
+        }
+
+        function applyBilateral(grid) {
+            const gridSize = grid.length;
+            const half = Math.floor(gridSize / 2);
+
+            for (let y = 0; y < gridSize; y++) {
+                for (let x = 0; x < half; x++) {
+                    grid[y][gridSize - 1 - x] = grid[y][x];
+                }
+            }
+
+            return grid;
+        }
+
+        function applyRadial(grid, folds) {
+            const gridSize = grid.length;
+            const center = gridSize / 2;
+            const newGrid = Array(gridSize).fill().map(() => Array(gridSize).fill(0));
+
+            for (let y = 0; y < gridSize; y++) {
+                for (let x = 0; x < gridSize; x++) {
+                    const dx = x - center;
+                    const dy = y - center;
+                    let angle = Math.atan2(dy, dx);
+                    const radius = Math.sqrt(dx * dx + dy * dy);
+
+                    // Fold the angle
+                    const sectorAngle = (Math.PI * 2) / folds;
+                    angle = (angle % sectorAngle + sectorAngle) % sectorAngle;
+
+                    const sx = Math.floor(center + Math.cos(angle) * radius);
+                    const sy = Math.floor(center + Math.sin(angle) * radius);
+
+                    if (sx >= 0 && sx < gridSize && sy >= 0 && sy < gridSize) {
+                        newGrid[y][x] = grid[sy][sx];
+                    }
+                }
+            }
+
+            return newGrid;
+        }
+
+        function applyTileable(grid) {
+            const gridSize = grid.length;
+            const half = Math.floor(gridSize / 2);
+
+            // Make edges wrap seamlessly by blending
+            for (let i = 0; i < half; i++) {
+                for (let j = 0; j < gridSize; j++) {
+                    // Blend top with bottom
+                    const avgTB = grid[i][j];
+                    grid[i][j] = avgTB;
+                    grid[gridSize - 1 - i][j] = avgTB;
+
+                    // Blend left with right
+                    const avgLR = grid[j][i];
+                    grid[j][i] = avgLR;
+                    grid[j][gridSize - 1 - i] = avgLR;
+                }
+            }
+
+            return grid;
+        }
+
+        // ============================================================================
+        // HELPER FUNCTIONS
+        // ============================================================================
+
+        function countNeighbors(grid, x, y, gridSize) {
+            let count = 0;
+            for (let dy = -1; dy <= 1; dy++) {
+                for (let dx = -1; dx <= 1; dx++) {
+                    if (dx === 0 && dy === 0) continue;
+                    const nx = x + dx;
+                    const ny = y + dy;
+                    if (nx >= 0 && nx < gridSize && ny >= 0 && ny < gridSize && grid[ny][nx] !== 0) {
+                        count++;
+                    }
+                }
+            }
+            return count;
+        }
+
+        function getNeighborColors(grid, x, y, gridSize, colors) {
+            const neighborColors = [];
+            for (let dy = -1; dy <= 1; dy++) {
+                for (let dx = -1; dx <= 1; dx++) {
+                    if (dx === 0 && dy === 0) continue;
+                    const nx = x + dx;
+                    const ny = y + dy;
+                    if (nx >= 0 && nx < gridSize && ny >= 0 && ny < gridSize && grid[ny][nx] !== 0) {
+                        neighborColors.push(grid[ny][nx]);
+                    }
+                }
+            }
+            return neighborColors;
+        }
+
+        function getColors() {
+            const paletteSelect = document.getElementById('palette');
+            if (paletteSelect.value === 'custom') {
+                return [
+                    document.getElementById('color1').value,
+                    document.getElementById('color2').value,
+                    document.getElementById('color3').value,
+                    document.getElementById('color4').value,
+                    document.getElementById('color5').value
+                ];
+            }
+            return palettes[paletteSelect.value];
+        }
+
+        // ============================================================================
+        // RENDERING
+        // ============================================================================
+
+        function renderPattern(pattern) {
+            const gridSize = pattern.grid.length;
+            const cellSize = canvas.width / gridSize;
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            for (let y = 0; y < gridSize; y++) {
+                for (let x = 0; x < gridSize; x++) {
+                    const colorIndex = pattern.grid[y][x];
+                    ctx.fillStyle = pattern.colors[colorIndex];
+                    ctx.fillRect(x * cellSize, y * cellSize, cellSize, cellSize);
+                }
+            }
+        }
+
+        // ============================================================================
+        // PATTERN GENERATION
+        // ============================================================================
+
+        function generatePattern() {
+            const startTime = performance.now();
+
+            const algorithm = document.getElementById('algorithm').value;
+            const symmetry = document.getElementById('symmetry').value;
+            const gridSize = parseInt(document.getElementById('gridSize').value);
+            const complexity = parseInt(document.getElementById('complexity').value);
+            const randomness = parseInt(document.getElementById('randomness').value);
+            const colors = getColors();
+
+            let grid;
+
+            switch(algorithm) {
+                case 'cellular':
+                    grid = generateCellular(gridSize, complexity, randomness, colors);
+                    break;
+                case 'randomWalk':
+                    grid = generateRandomWalk(gridSize, complexity, randomness, colors);
+                    break;
+                case 'subdivision':
+                    grid = generateSubdivision(gridSize, complexity, randomness, colors);
+                    break;
+                case 'symmetry':
+                    grid = generateSymmetryGrowth(gridSize, complexity, randomness, colors);
+                    break;
+                case 'voronoi':
+                    grid = generateVoronoi(gridSize, complexity, randomness, colors);
+                    break;
+            }
+
+            grid = applySymmetry(grid, symmetry);
+
+            const pattern = {
+                grid,
+                colors,
+                algorithm,
+                symmetry,
+                gridSize,
+                complexity,
+                randomness,
+                timestamp: Date.now()
+            };
+
+            currentPattern = pattern;
+            renderPattern(pattern);
+
+            // Add to history
+            if (historyIndex < history.length - 1) {
+                history = history.slice(0, historyIndex + 1);
+            }
+            history.push(pattern);
+            if (history.length > MAX_HISTORY) {
+                history.shift();
+            } else {
+                historyIndex++;
+            }
+
+            // Add to gallery
+            addToGallery(pattern);
+
+            const endTime = performance.now();
+            const duration = (endTime - startTime).toFixed(1);
+            document.getElementById('generationTime').textContent = `Generated in ${duration}ms`;
+        }
+
+        // ============================================================================
+        // GALLERY MANAGEMENT
+        // ============================================================================
+
+        function addToGallery(pattern) {
+            gallery.unshift(pattern);
+            if (gallery.length > MAX_GALLERY) {
+                gallery.pop();
+            }
+            updateGalleryDisplay();
+            saveToLocalStorage();
+        }
+
+        function updateGalleryDisplay() {
+            const galleryDiv = document.getElementById('gallery');
+            galleryDiv.innerHTML = '';
+
+            gallery.forEach((pattern, index) => {
+                const thumb = createThumbnail(pattern, () => {
+                    currentPattern = pattern;
+                    renderPattern(pattern);
+
+                    // Update controls
+                    document.getElementById('algorithm').value = pattern.algorithm;
+                    document.getElementById('symmetry').value = pattern.symmetry;
+                    document.getElementById('gridSize').value = pattern.gridSize;
+                    document.getElementById('complexity').value = pattern.complexity;
+                    document.getElementById('randomness').value = pattern.randomness;
+                    updateSliderLabels();
+                });
+                galleryDiv.appendChild(thumb);
+            });
+        }
+
+        function updateFavoritesDisplay() {
+            const favDiv = document.getElementById('favorites');
+            favDiv.innerHTML = '';
+
+            if (favorites.length === 0) {
+                favDiv.innerHTML = '<div class="col-span-5 text-center text-gray-500 py-4">No favorites yet</div>';
+                return;
+            }
+
+            favorites.forEach((pattern, index) => {
+                const thumb = createThumbnail(pattern, () => {
+                    currentPattern = pattern;
+                    renderPattern(pattern);
+
+                    // Update controls
+                    document.getElementById('algorithm').value = pattern.algorithm;
+                    document.getElementById('symmetry').value = pattern.symmetry;
+                    document.getElementById('gridSize').value = pattern.gridSize;
+                    document.getElementById('complexity').value = pattern.complexity;
+                    document.getElementById('randomness').value = pattern.randomness;
+                    updateSliderLabels();
+                }, true);
+                favDiv.appendChild(thumb);
+            });
+        }
+
+        function createThumbnail(pattern, onClick, isFavorite = false) {
+            const thumbCanvas = document.createElement('canvas');
+            thumbCanvas.width = 100;
+            thumbCanvas.height = 100;
+            thumbCanvas.className = 'pattern-thumb rounded border-2 border-gray-600 hover:border-purple-400' + (isFavorite ? ' favorite' : '');
+
+            const thumbCtx = thumbCanvas.getContext('2d');
+            const gridSize = pattern.grid.length;
+            const cellSize = 100 / gridSize;
+
+            for (let y = 0; y < gridSize; y++) {
+                for (let x = 0; x < gridSize; x++) {
+                    const colorIndex = pattern.grid[y][x];
+                    thumbCtx.fillStyle = pattern.colors[colorIndex];
+                    thumbCtx.fillRect(x * cellSize, y * cellSize, cellSize, cellSize);
+                }
+            }
+
+            thumbCanvas.addEventListener('click', onClick);
+
+            return thumbCanvas;
+        }
+
+        // ============================================================================
+        // EXPORT FUNCTIONS
+        // ============================================================================
+
+        function exportPattern(format, resolution) {
+            if (!currentPattern) {
+                alert('Please generate a pattern first!');
+                return;
+            }
+
+            if (format === 'png') {
+                exportPNG(resolution);
+            } else if (format === 'svg') {
+                exportSVG();
+            }
+        }
+
+        function exportPNG(resolution) {
+            const exportCanvas = document.createElement('canvas');
+            exportCanvas.width = resolution;
+            exportCanvas.height = resolution;
+            const exportCtx = exportCanvas.getContext('2d');
+
+            const gridSize = currentPattern.grid.length;
+            const cellSize = resolution / gridSize;
+
+            for (let y = 0; y < gridSize; y++) {
+                for (let x = 0; x < gridSize; x++) {
+                    const colorIndex = currentPattern.grid[y][x];
+                    exportCtx.fillStyle = currentPattern.colors[colorIndex];
+                    exportCtx.fillRect(x * cellSize, y * cellSize, cellSize, cellSize);
+                }
+            }
+
+            exportCanvas.toBlob(blob => {
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `pattern-${Date.now()}-${resolution}px.png`;
+                a.click();
+                URL.revokeObjectURL(url);
+            });
+        }
+
+        function exportSVG() {
+            const gridSize = currentPattern.grid.length;
+            const cellSize = 10; // SVG units per cell
+            const svgSize = gridSize * cellSize;
+
+            let svg = `<?xml version="1.0" encoding="UTF-8"?>
+<svg width="${svgSize}" height="${svgSize}" xmlns="http://www.w3.org/2000/svg">
+<title>Generated Pattern</title>`;
+
+            for (let y = 0; y < gridSize; y++) {
+                for (let x = 0; x < gridSize; x++) {
+                    const colorIndex = currentPattern.grid[y][x];
+                    const color = currentPattern.colors[colorIndex];
+                    svg += `\n<rect x="${x * cellSize}" y="${y * cellSize}" width="${cellSize}" height="${cellSize}" fill="${color}"/>`;
+                }
+            }
+
+            svg += '\n</svg>';
+
+            const blob = new Blob([svg], { type: 'image/svg+xml' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `pattern-${Date.now()}.svg`;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        // ============================================================================
+        // UNDO/REDO
+        // ============================================================================
+
+        function undo() {
+            if (historyIndex > 0) {
+                historyIndex--;
+                currentPattern = history[historyIndex];
+                renderPattern(currentPattern);
+            }
+        }
+
+        function redo() {
+            if (historyIndex < history.length - 1) {
+                historyIndex++;
+                currentPattern = history[historyIndex];
+                renderPattern(currentPattern);
+            }
+        }
+
+        // ============================================================================
+        // FAVORITES
+        // ============================================================================
+
+        function addToFavorites() {
+            if (!currentPattern) {
+                alert('Please generate a pattern first!');
+                return;
+            }
+
+            // Check if already favorited
+            const exists = favorites.some(fav =>
+                JSON.stringify(fav.grid) === JSON.stringify(currentPattern.grid)
+            );
+
+            if (exists) {
+                alert('This pattern is already in favorites!');
+                return;
+            }
+
+            favorites.push({...currentPattern});
+            updateFavoritesDisplay();
+            saveToLocalStorage();
+        }
+
+        // ============================================================================
+        // LOCAL STORAGE
+        // ============================================================================
+
+        function saveToLocalStorage() {
+            try {
+                localStorage.setItem('patternGallery', JSON.stringify(gallery));
+                localStorage.setItem('patternFavorites', JSON.stringify(favorites));
+            } catch (e) {
+                console.warn('Failed to save to localStorage:', e);
+            }
+        }
+
+        function loadFromLocalStorage() {
+            try {
+                const savedGallery = localStorage.getItem('patternGallery');
+                const savedFavorites = localStorage.getItem('patternFavorites');
+
+                if (savedGallery) {
+                    gallery = JSON.parse(savedGallery);
+                    updateGalleryDisplay();
+                }
+
+                if (savedFavorites) {
+                    favorites = JSON.parse(savedFavorites);
+                    updateFavoritesDisplay();
+                }
+            } catch (e) {
+                console.warn('Failed to load from localStorage:', e);
+            }
+        }
+
+        // ============================================================================
+        // UI EVENT HANDLERS
+        // ============================================================================
+
+        function updateSliderLabels() {
+            const gridSize = document.getElementById('gridSize').value;
+            document.getElementById('gridSizeLabel').textContent = gridSize;
+            document.getElementById('gridSizeLabel2').textContent = gridSize;
+
+            const complexity = document.getElementById('complexity').value;
+            document.getElementById('complexityLabel').textContent = complexity;
+
+            const randomness = document.getElementById('randomness').value;
+            document.getElementById('randomnessLabel').textContent = randomness;
+        }
+
+        // ============================================================================
+        // EVENT LISTENERS
+        // ============================================================================
+
+        document.getElementById('generate').addEventListener('click', generatePattern);
+        document.getElementById('undo').addEventListener('click', undo);
+        document.getElementById('redo').addEventListener('click', redo);
+        document.getElementById('favorite').addEventListener('click', addToFavorites);
+
+        document.getElementById('gridSize').addEventListener('input', updateSliderLabels);
+        document.getElementById('complexity').addEventListener('input', updateSliderLabels);
+        document.getElementById('randomness').addEventListener('input', updateSliderLabels);
+
+        document.getElementById('palette').addEventListener('change', function() {
+            const customColors = document.getElementById('customColors');
+            if (this.value === 'custom') {
+                customColors.classList.remove('hidden');
+            } else {
+                customColors.classList.add('hidden');
+            }
+        });
+
+        document.getElementById('clearGallery').addEventListener('click', function() {
+            if (confirm('Clear all recent patterns?')) {
+                gallery = [];
+                updateGalleryDisplay();
+                saveToLocalStorage();
+            }
+        });
+
+        document.getElementById('clearFavorites').addEventListener('click', function() {
+            if (confirm('Clear all favorites?')) {
+                favorites = [];
+                updateFavoritesDisplay();
+                saveToLocalStorage();
+            }
+        });
+
+        // Keyboard shortcuts
+        document.addEventListener('keydown', function(e) {
+            // Space - Generate
+            if (e.code === 'Space' && !e.target.matches('input, select')) {
+                e.preventDefault();
+                generatePattern();
+            }
+
+            // Ctrl+Z - Undo
+            if (e.ctrlKey && e.code === 'KeyZ') {
+                e.preventDefault();
+                undo();
+            }
+
+            // Ctrl+Y - Redo
+            if (e.ctrlKey && e.code === 'KeyY') {
+                e.preventDefault();
+                redo();
+            }
+        });
+
+        // ============================================================================
+        // INITIALIZATION
+        // ============================================================================
+
+        function init() {
+            loadFromLocalStorage();
+            updateSliderLabels();
+            generatePattern(); // Generate initial pattern
+        }
+
+        // Start the application
+        init();
+    </script>
+</body>
+</html>
