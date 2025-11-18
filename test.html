@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pattern Maker - Automated Test Suite</title>
+    <style>
+        body {
+            font-family: monospace;
+            padding: 20px;
+            background: #1a1a1a;
+            color: #00ff00;
+        }
+        .test { margin: 10px 0; padding: 10px; border-left: 3px solid #444; }
+        .pass { border-left-color: #00ff00; background: #001a00; }
+        .fail { border-left-color: #ff0000; background: #1a0000; }
+        .pending { border-left-color: #ffaa00; background: #1a1a00; }
+        .section { margin: 20px 0; padding: 15px; background: #222; border: 1px solid #444; }
+        h2 { color: #00aaff; margin-top: 30px; }
+        h3 { color: #ffaa00; }
+        canvas { border: 1px solid #444; margin: 10px 0; }
+        button { background: #00ff00; color: #000; border: none; padding: 10px 20px; cursor: pointer; margin: 5px; }
+        button:hover { background: #00dd00; }
+        .summary { font-size: 20px; margin: 20px 0; padding: 20px; background: #003300; }
+    </style>
+</head>
+<body>
+    <h1>🧪 Generative Pattern Maker - Automated Test Suite</h1>
+    <div class="summary" id="summary">Initializing tests...</div>
+
+    <button onclick="runAllTests()">▶ Run All Tests</button>
+    <button onclick="location.reload()">🔄 Reset</button>
+
+    <div id="results"></div>
+
+    <script>
+        let testResults = {
+            passed: 0,
+            failed: 0,
+            total: 0
+        };
+
+        function logTest(name, passed, details = '') {
+            testResults.total++;
+            if (passed) testResults.passed++;
+            else testResults.failed++;
+
+            const resultDiv = document.getElementById('results');
+            const testDiv = document.createElement('div');
+            testDiv.className = `test ${passed ? 'pass' : 'fail'}`;
+            testDiv.innerHTML = `
+                <strong>${passed ? '✓' : '✗'} ${name}</strong>
+                ${details ? `<div style="margin-top: 5px; opacity: 0.8;">${details}</div>` : ''}
+            `;
+            resultDiv.appendChild(testDiv);
+
+            updateSummary();
+        }
+
+        function updateSummary() {
+            const percent = testResults.total > 0
+                ? Math.round((testResults.passed / testResults.total) * 100)
+                : 0;
+            document.getElementById('summary').innerHTML = `
+                Tests: ${testResults.passed}/${testResults.total} passed (${percent}%) |
+                Failed: ${testResults.failed}
+            `;
+        }
+
+        async function runAllTests() {
+            document.getElementById('results').innerHTML = '';
+            testResults = { passed: 0, failed: 0, total: 0 };
+
+            // Test 1: Check if all algorithms exist
+            addSection('Algorithm Implementation Tests');
+
+            const algorithms = [
+                'generateCellular',
+                'generateRandomWalk',
+                'generateSubdivision',
+                'generateSymmetryGrowth',
+                'generateVoronoi'
+            ];
+
+            for (const algo of algorithms) {
+                const exists = typeof window[algo] === 'undefined' ? false : true;
+                logTest(`Algorithm "${algo}" exists`, exists);
+            }
+
+            // Test 2: Check if all symmetry functions exist
+            addSection('Symmetry Function Tests');
+
+            const symmetryFuncs = [
+                'applySymmetry',
+                'applyBilateral',
+                'applyRadial',
+                'applyTileable'
+            ];
+
+            for (const func of symmetryFuncs) {
+                const exists = typeof window[func] === 'undefined' ? false : true;
+                logTest(`Symmetry function "${func}" exists`, exists);
+            }
+
+            // Test 3: Check color palettes
+            addSection('Color Palette Tests');
+
+            const expectedPalettes = [
+                'monochrome', 'ocean', 'sunset', 'forest', 'candy', 'neon',
+                'earth', 'pastel', 'fire', 'ice', 'vintage', 'cyberpunk'
+            ];
+
+            const palettes = window.palettes || {};
+            logTest('Palettes object exists', typeof palettes === 'object');
+            logTest('Has 12+ palettes', Object.keys(palettes).length >= 12,
+                `Found ${Object.keys(palettes).length} palettes`);
+
+            for (const palette of expectedPalettes) {
+                const exists = palettes[palette] && palettes[palette].length === 5;
+                logTest(`Palette "${palette}" has 5 colors`, exists,
+                    exists ? `Colors: ${palettes[palette].join(', ')}` : 'Missing or invalid');
+            }
+
+            // Test 4: Check UI elements exist
+            addSection('UI Element Tests');
+
+            const uiElements = [
+                'algorithm', 'symmetry', 'gridSize', 'complexity', 'randomness',
+                'palette', 'generate', 'undo', 'redo', 'favorite', 'canvas',
+                'gallery', 'favorites', 'clearGallery', 'clearFavorites'
+            ];
+
+            for (const id of uiElements) {
+                const exists = document.getElementById(id) !== null;
+                logTest(`UI element "#${id}" exists`, exists);
+            }
+
+            // Test 5: Verify canvas is functional
+            addSection('Canvas Tests');
+
+            const canvas = document.getElementById('canvas');
+            const hasCanvas = canvas !== null;
+            logTest('Main canvas exists', hasCanvas);
+
+            if (hasCanvas) {
+                logTest('Canvas width is 512', canvas.width === 512);
+                logTest('Canvas height is 512', canvas.height === 512);
+
+                const ctx = canvas.getContext('2d');
+                logTest('Canvas context available', ctx !== null);
+            }
+
+            // Test 6: Test actual pattern generation
+            addSection('Pattern Generation Tests');
+
+            // Test each algorithm with actual generation
+            if (typeof window.generateCellular === 'function') {
+                await testAlgorithm('Cellular Automata', 'generateCellular');
+            }
+            if (typeof window.generateRandomWalk === 'function') {
+                await testAlgorithm('Random Walk', 'generateRandomWalk');
+            }
+            if (typeof window.generateSubdivision === 'function') {
+                await testAlgorithm('Recursive Subdivision', 'generateSubdivision');
+            }
+            if (typeof window.generateSymmetryGrowth === 'function') {
+                await testAlgorithm('Symmetry Growth', 'generateSymmetryGrowth');
+            }
+            if (typeof window.generateVoronoi === 'function') {
+                await testAlgorithm('Voronoi Diagram', 'generateVoronoi');
+            }
+
+            // Test 7: Test symmetry modes
+            addSection('Symmetry Transformation Tests');
+
+            if (typeof window.applySymmetry === 'function') {
+                await testSymmetry();
+            }
+
+            // Test 8: Test export functions
+            addSection('Export Function Tests');
+
+            const exportFuncs = ['exportPattern', 'exportPNG', 'exportSVG'];
+            for (const func of exportFuncs) {
+                const exists = typeof window[func] === 'function';
+                logTest(`Export function "${func}" exists`, exists);
+            }
+
+            // Test 9: Test helper functions
+            addSection('Helper Function Tests');
+
+            const helpers = [
+                'countNeighbors', 'getNeighborColors', 'getColors',
+                'renderPattern', 'updateSliderLabels', 'addToGallery',
+                'saveToLocalStorage', 'loadFromLocalStorage'
+            ];
+
+            for (const func of helpers) {
+                const exists = typeof window[func] === 'function';
+                logTest(`Helper function "${func}" exists`, exists);
+            }
+
+            // Test 10: Test event listeners
+            addSection('Event Listener Tests');
+
+            const generateBtn = document.getElementById('generate');
+            const hasListeners = generateBtn && generateBtn.onclick !== null;
+            logTest('Generate button has event listener', hasListeners);
+
+            // Test 11: LocalStorage functionality
+            addSection('LocalStorage Tests');
+
+            try {
+                localStorage.setItem('test', 'value');
+                const value = localStorage.getItem('test');
+                localStorage.removeItem('test');
+                logTest('LocalStorage is accessible', value === 'value');
+            } catch (e) {
+                logTest('LocalStorage is accessible', false, 'Error: ' + e.message);
+            }
+
+            // Final summary
+            addSection('Test Summary');
+            const allPassed = testResults.failed === 0;
+            logTest('ALL TESTS PASSED', allPassed,
+                `${testResults.passed} passed, ${testResults.failed} failed`);
+        }
+
+        async function testAlgorithm(name, funcName) {
+            try {
+                const colors = ['#000000', '#FF0000', '#00FF00', '#0000FF', '#FFFFFF'];
+                const start = performance.now();
+                const grid = window[funcName](64, 50, 50, colors);
+                const end = performance.now();
+                const time = (end - start).toFixed(2);
+
+                logTest(`${name} generates grid`, Array.isArray(grid) && grid.length === 64);
+                logTest(`${name} grid has correct dimensions`, grid[0].length === 64);
+                logTest(`${name} completes in < 100ms`, time < 100, `Completed in ${time}ms`);
+
+                // Verify grid contains valid color indices
+                let validIndices = true;
+                for (let y = 0; y < 10; y++) {
+                    for (let x = 0; x < 10; x++) {
+                        if (grid[y][x] < 0 || grid[y][x] >= colors.length) {
+                            validIndices = false;
+                            break;
+                        }
+                    }
+                    if (!validIndices) break;
+                }
+                logTest(`${name} uses valid color indices`, validIndices);
+
+                // Visual test - render a small sample
+                await renderTestPattern(name, grid, colors);
+
+            } catch (error) {
+                logTest(`${name} executes without error`, false, 'Error: ' + error.message);
+            }
+        }
+
+        async function testSymmetry() {
+            try {
+                const testGrid = Array(32).fill().map(() => Array(32).fill(0));
+                // Add some pattern
+                for (let i = 0; i < 32; i++) {
+                    testGrid[i][i] = 1;
+                }
+
+                const modes = ['none', 'bilateral', 'radial4', 'radial6', 'radial8', 'tileable'];
+                for (const mode of modes) {
+                    const result = window.applySymmetry(JSON.parse(JSON.stringify(testGrid)), mode);
+                    logTest(`Symmetry mode "${mode}" works`,
+                        Array.isArray(result) && result.length === 32);
+                }
+            } catch (error) {
+                logTest('Symmetry transformations', false, 'Error: ' + error.message);
+            }
+        }
+
+        async function renderTestPattern(name, grid, colors) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 100;
+            canvas.height = 100;
+            canvas.title = name;
+
+            const ctx = canvas.getContext('2d');
+            const cellSize = 100 / grid.length;
+
+            for (let y = 0; y < grid.length; y++) {
+                for (let x = 0; x < grid.length; x++) {
+                    ctx.fillStyle = colors[grid[y][x]];
+                    ctx.fillRect(x * cellSize, y * cellSize, cellSize, cellSize);
+                }
+            }
+
+            const label = document.createElement('div');
+            label.style.cssText = 'margin: 10px 0; color: #00aaff;';
+            label.textContent = `Sample: ${name}`;
+
+            document.getElementById('results').appendChild(label);
+            document.getElementById('results').appendChild(canvas);
+        }
+
+        function addSection(title) {
+            const section = document.createElement('div');
+            section.className = 'section';
+            section.innerHTML = `<h3>${title}</h3>`;
+            document.getElementById('results').appendChild(section);
+        }
+
+        // Auto-run tests on load
+        window.onload = () => {
+            // Load the main app in an iframe to test it
+            const iframe = document.createElement('iframe');
+            iframe.style.display = 'none';
+            iframe.src = 'index.html';
+            iframe.onload = () => {
+                // Copy functions from iframe to test them
+                const iframeWindow = iframe.contentWindow;
+
+                // Copy algorithm functions
+                window.generateCellular = iframeWindow.generateCellular;
+                window.generateRandomWalk = iframeWindow.generateRandomWalk;
+                window.generateSubdivision = iframeWindow.generateSubdivision;
+                window.generateSymmetryGrowth = iframeWindow.generateSymmetryGrowth;
+                window.generateVoronoi = iframeWindow.generateVoronoi;
+
+                // Copy symmetry functions
+                window.applySymmetry = iframeWindow.applySymmetry;
+                window.applyBilateral = iframeWindow.applyBilateral;
+                window.applyRadial = iframeWindow.applyRadial;
+                window.applyTileable = iframeWindow.applyTileable;
+
+                // Copy other functions
+                window.countNeighbors = iframeWindow.countNeighbors;
+                window.getNeighborColors = iframeWindow.getNeighborColors;
+                window.getColors = iframeWindow.getColors;
+                window.renderPattern = iframeWindow.renderPattern;
+                window.updateSliderLabels = iframeWindow.updateSliderLabels;
+                window.addToGallery = iframeWindow.addToGallery;
+                window.saveToLocalStorage = iframeWindow.saveToLocalStorage;
+                window.loadFromLocalStorage = iframeWindow.loadFromLocalStorage;
+                window.exportPattern = iframeWindow.exportPattern;
+                window.exportPNG = iframeWindow.exportPNG;
+                window.exportSVG = iframeWindow.exportSVG;
+
+                // Copy data
+                window.palettes = iframeWindow.palettes;
+
+                // Copy references to iframe document for DOM testing
+                const origGetElement = document.getElementById.bind(document);
+                document.getElementById = function(id) {
+                    return iframeWindow.document.getElementById(id) || origGetElement(id);
+                };
+
+                // Run tests after a short delay to ensure everything is loaded
+                setTimeout(runAllTests, 500);
+            };
+            document.body.appendChild(iframe);
+        };
+    </script>
+</body>
+</html>
